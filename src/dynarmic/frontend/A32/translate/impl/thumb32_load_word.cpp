@@ -35,9 +35,7 @@ bool TranslatorVisitor::thumb32_LDR_imm8(Reg n, Reg t, bool P, bool U, bool W, I
     if (!P && !W) {
         return UndefinedInstruction();
     }
-    if (W && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
     if (t == Reg::PC && ITBlockCheck(ir)) {
         return UnpredictableInstruction();
     }

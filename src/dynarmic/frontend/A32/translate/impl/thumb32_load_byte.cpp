@@ -60,10 +60,10 @@ static bool LoadByteImmediate(TranslatorVisitor& v, Reg n, Reg t, bool P, bool U
     const IR::U32 address = P ? offset_address : reg_n;
     const IR::U32 data = (v.ir.*ext_fn)(v.ir.ReadMemory8(address, IR::AccType::NORMAL));
 
-    v.ir.SetRegister(t, data);
     if (W) {
         v.ir.SetRegister(n, offset_address);
     }
+    v.ir.SetRegister(t, data);
     return true;
 }
 
@@ -116,9 +116,7 @@ bool TranslatorVisitor::thumb32_LDRB_imm8(Reg n, Reg t, bool P, bool U, bool W, 
     if (t == Reg::PC && W) {
         return UnpredictableInstruction();
     }
-    if (W && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
     if (!P && !W) {
         return UndefinedInstruction();
     }

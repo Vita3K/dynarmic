@@ -65,7 +65,8 @@ bool TranslatorVisitor::thumb32_STRB_imm_1(Reg n, Reg t, bool P, bool U, Imm<8> 
     if (n == Reg::PC) {
         return UndefinedInstruction();
     }
-    if (t == Reg::PC || n == t) {
+    // VITA3K: n == t writeback is defined in vita cpu, the value stored is the one before the writeback
+    if (t == Reg::PC) {
         return UnpredictableInstruction();
     }
     return StoreImmediate(*this, n, t, P, U, true, Imm<12>{imm8.ZeroExtend()}, StoreImmByteFn);
@@ -118,7 +119,8 @@ bool TranslatorVisitor::thumb32_STRH_imm_1(Reg n, Reg t, bool P, bool U, Imm<8> 
     if (n == Reg::PC) {
         return UndefinedInstruction();
     }
-    if (t == Reg::PC || n == t) {
+    // VITA3K: n == t writeback is defined in vita cpu, the value stored is the one before the writeback
+    if (t == Reg::PC) {
         return UnpredictableInstruction();
     }
     return StoreImmediate(*this, n, t, P, U, true, Imm<12>{imm8.ZeroExtend()}, StoreImmHalfFn);

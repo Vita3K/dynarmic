@@ -66,9 +66,7 @@ bool TranslatorVisitor::thumb32_LDRH_imm8(Reg n, Reg t, bool P, bool U, bool W, 
     if (t == Reg::PC && W) {
         return UnpredictableInstruction();
     }
-    if (W && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
 
     return LoadHalfImmediate(*this, n, t, P, U, W, Imm<12>{imm8.ZeroExtend()},
                              &IREmitter::ZeroExtendHalfToWord);

@@ -94,9 +94,7 @@ bool TranslatorVisitor::arm_LDR_imm(Cond cond, bool P, bool U, bool W, Reg n, Re
     }
 
     ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
-    if ((!P || W) && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
 
     if (!ArmConditionPassed(cond)) {
         return true;
@@ -181,9 +179,7 @@ bool TranslatorVisitor::arm_LDRB_imm(Cond cond, bool P, bool U, bool W, Reg n, R
     }
 
     ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
-    if ((!P || W) && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
 
     if (t == Reg::PC) {
         return UnpredictableInstruction();
@@ -379,9 +375,7 @@ bool TranslatorVisitor::arm_LDRH_imm(Cond cond, bool P, bool U, bool W, Reg n, R
     }
 
     ASSERT_MSG(!(!P && W), "T form of instruction unimplemented");
-    if ((!P || W) && n == t) {
-        return UnpredictableInstruction();
-    }
+    // VITA3K: n == t writeback is defined in vita cpu, the loaded value replaces the written back address
 
     if (t == Reg::PC) {
         return UnpredictableInstruction();
@@ -574,7 +568,8 @@ bool TranslatorVisitor::arm_LDRSH_reg(Cond cond, bool P, bool U, bool W, Reg n, 
 // STR <Rt>, [<Rn>, #+/-<imm>]{!}
 // STR <Rt>, [<Rn>], #+/-<imm>
 bool TranslatorVisitor::arm_STR_imm(Cond cond, bool P, bool U, bool W, Reg n, Reg t, Imm<12> imm12) {
-    if ((!P || W) && (n == Reg::PC || n == t)) {
+    // VITA3K: n == t writeback is defined in vita cpu, the value stored is the one before the writeback
+    if ((!P || W) && n == Reg::PC) {
         return UnpredictableInstruction();
     }
 
@@ -582,9 +577,10 @@ bool TranslatorVisitor::arm_STR_imm(Cond cond, bool P, bool U, bool W, Reg n, Re
         return true;
     }
 
+    const auto value = ir.GetRegister(t);
     const auto offset = ir.Imm32(imm12.ZeroExtend());
     const auto address = GetAddress(ir, P, U, W, n, offset);
-    ir.WriteMemory32(address, ir.GetRegister(t), IR::AccType::NORMAL);
+    ir.WriteMemory32(address, value, IR::AccType::NORMAL);
     return true;
 }
 
@@ -616,7 +612,8 @@ bool TranslatorVisitor::arm_STRB_imm(Cond cond, bool P, bool U, bool W, Reg n, R
         return UnpredictableInstruction();
     }
 
-    if ((!P || W) && (n == Reg::PC || n == t)) {
+    // VITA3K: n == t writeback is defined in vita cpu, the value stored is the one before the writeback
+    if ((!P || W) && n == Reg::PC) {
         return UnpredictableInstruction();
     }
 
@@ -624,9 +621,10 @@ bool TranslatorVisitor::arm_STRB_imm(Cond cond, bool P, bool U, bool W, Reg n, R
         return true;
     }
 
+    const auto value = ir.LeastSignificantByte(ir.GetRegister(t));
     const auto offset = ir.Imm32(imm12.ZeroExtend());
     const auto address = GetAddress(ir, P, U, W, n, offset);
-    ir.WriteMemory8(address, ir.LeastSignificantByte(ir.GetRegister(t)), IR::AccType::NORMAL);
+    ir.WriteMemory8(address, value, IR::AccType::NORMAL);
     return true;
 }
 
@@ -733,7 +731,8 @@ bool TranslatorVisitor::arm_STRH_imm(Cond cond, bool P, bool U, bool W, Reg n, R
         return UnpredictableInstruction();
     }
 
-    if ((!P || W) && (n == Reg::PC || n == t)) {
+    // VITA3K: n == t writeback is defined in vita cpu, the value stored is the one before the writeback
+    if ((!P || W) && n == Reg::PC) {
         return UnpredictableInstruction();
     }
 
@@ -743,9 +742,10 @@ bool TranslatorVisitor::arm_STRH_imm(Cond cond, bool P, bool U, bool W, Reg n, R
 
     const u32 imm32 = concatenate(imm8a, imm8b).ZeroExtend();
     const auto offset = ir.Imm32(imm32);
+    const auto value = ir.LeastSignificantHalf(ir.GetRegister(t));
     const auto address = GetAddress(ir, P, U, W, n, offset);
 
-    ir.WriteMemory16(address, ir.LeastSignificantHalf(ir.GetRegister(t)), IR::AccType::NORMAL);
+    ir.WriteMemory16(address, value, IR::AccType::NORMAL);
     return true;
 }
 

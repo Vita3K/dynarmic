@@ -18,6 +18,68 @@ static A32::UserConfig GetUserConfig(ArmTestEnv* testenv) {
     return user_config;
 }
 
+TEST_CASE("arm: Retry a memory access after a callback abort", "[arm][A32]") {
+    struct AbortEnv final : ArmTestEnv {
+        A32::Jit* jit = nullptr;
+        bool abort = true;
+
+        u32 MemoryRead32(u32 address) override {
+            if (abort) {
+                jit->HaltExecution(HaltReason::MemoryAbort);
+                return 0;
+            }
+            return ArmTestEnv::MemoryRead32(address);
+        }
+
+        void MemoryWrite32(u32 address, u32 value) override {
+            if (abort) {
+                jit->HaltExecution(HaltReason::MemoryAbort);
+                return;
+            }
+            ArmTestEnv::MemoryWrite32(address, value);
+        }
+    };
+
+    AbortEnv env;
+    auto config = GetUserConfig(&env);
+    config.check_halt_on_memory_access = true;
+    A32::Jit jit{config};
+    env.jit = &jit;
+    env.code_mem = {
+        0xe3a01001,  // mov r1, #1
+        0xe5801000,  // str r1, [r0]
+        0xe5902000,  // ldr r2, [r0]
+        0xe3a03002,  // mov r3, #2
+        0xeafffffe,  // b .
+    };
+    jit.SetCpsr(0x000001d0);
+    jit.Regs()[0] = 0x1000;
+    jit.Regs()[2] = 42;
+    env.ticks_left = 5;
+    REQUIRE(Has(jit.Run(), HaltReason::MemoryAbort));
+    REQUIRE(jit.Regs()[15] == 4);
+    REQUIRE(env.modified_memory.empty());
+    REQUIRE(jit.Regs()[3] == 0);
+
+    env.abort = false;
+    jit.Step();
+    REQUIRE(jit.Regs()[15] == 8);
+    REQUIRE(env.MemoryRead32(0x1000) == 1);
+
+    env.abort = true;
+    env.ticks_left = 3;
+    REQUIRE(Has(jit.Run(), HaltReason::MemoryAbort));
+    REQUIRE(jit.Regs()[15] == 8);
+    REQUIRE(jit.Regs()[2] == 42);
+    REQUIRE(jit.Regs()[3] == 0);
+
+    env.abort = false;
+    env.ticks_left = 3;
+    jit.Run();
+    REQUIRE(jit.Regs()[2] == 1);
+    REQUIRE(jit.Regs()[3] == 2);
+}
+
 TEST_CASE("arm: Opt Failure: Const folding in MostSignificantWord", "[arm][A32]") {
     // This was a randomized test-case that was failing.
     // This was due to constant folding for MostSignificantWord

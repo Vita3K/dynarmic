@@ -139,6 +139,15 @@ void EmitZeroExtendCallbackResult(oaknut::CodeGenerator& code) {
     }
 }
 
+void CheckCallbackMemoryAbort(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    if (!ctx.conf.check_halt_on_memory_access) {
+        return;
+    }
+    oaknut::Label end;
+    ctx.conf.emit_check_memory_abort(code, ctx, inst, end);
+    code.l(end);
+}
+
 template<size_t bitsize>
 void CallbackOnlyEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
@@ -146,6 +155,7 @@ void CallbackOnlyEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, I
     const bool ordered = IsOrdered(args[2].GetImmediateAccType());
 
     EmitRelocation(code, ctx, ReadMemoryLinkTarget(bitsize));
+    CheckCallbackMemoryAbort(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -168,6 +178,7 @@ void CallbackOnlyEmitExclusiveReadMemory(oaknut::CodeGenerator& code, EmitContex
     code.MOV(Wscratch0, 1);
     code.STRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
     EmitRelocation(code, ctx, ExclusiveReadMemoryLinkTarget(bitsize));
+    CheckCallbackMemoryAbort(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -191,6 +202,7 @@ void CallbackOnlyEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ctx, 
         code.DMB(oaknut::BarrierOp::ISH);
     }
     EmitRelocation(code, ctx, WriteMemoryLinkTarget(bitsize));
+    CheckCallbackMemoryAbort(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -212,6 +224,7 @@ void CallbackOnlyEmitExclusiveWriteMemory(oaknut::CodeGenerator& code, EmitConte
     code.CBZ(Wscratch0, end);
     code.STRB(WZR, Xstate, ctx.conf.state_exclusive_state_offset);
     EmitRelocation(code, ctx, ExclusiveWriteMemoryLinkTarget(bitsize));
+    CheckCallbackMemoryAbort(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }

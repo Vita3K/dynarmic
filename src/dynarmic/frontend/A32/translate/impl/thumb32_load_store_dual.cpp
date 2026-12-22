@@ -224,9 +224,8 @@ bool TranslatorVisitor::thumb32_STREX(Reg n, Reg t, Reg d, Imm<8> imm8) {
     if (d == Reg::PC || t == Reg::PC || n == Reg::PC) {
         return UnpredictableInstruction();
     }
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     const auto address = ir.Add(ir.GetRegister(n), ir.Imm32(imm8.ZeroExtend() << 2));
     const auto value = ir.GetRegister(t);
@@ -239,9 +238,8 @@ bool TranslatorVisitor::thumb32_STREXB(Reg n, Reg t, Reg d) {
     if (d == Reg::PC || t == Reg::PC || n == Reg::PC) {
         return UnpredictableInstruction();
     }
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     const auto address = ir.GetRegister(n);
     const auto value = ir.LeastSignificantByte(ir.GetRegister(t));
@@ -254,8 +252,11 @@ bool TranslatorVisitor::thumb32_STREXD(Reg n, Reg t, Reg t2, Reg d) {
     if (d == Reg::PC || t == Reg::PC || t2 == Reg::PC || n == Reg::PC) {
         return UnpredictableInstruction();
     }
-    if (d == n || d == t || d == t2) {
-        return UnpredictableInstruction();
+    // A status register that is also the address or first value register is UNPREDICTABLE. A
+    // Cortex-A9 stores the values, then writes the status. One that is the second value register is
+    // UNDEFINED there.
+    if (d == t2) {
+        return UndefinedInstruction();
     }
 
     const auto address = ir.GetRegister(n);
@@ -270,9 +271,8 @@ bool TranslatorVisitor::thumb32_STREXH(Reg n, Reg t, Reg d) {
     if (d == Reg::PC || t == Reg::PC || n == Reg::PC) {
         return UnpredictableInstruction();
     }
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     const auto address = ir.GetRegister(n);
     const auto value = ir.LeastSignificantHalf(ir.GetRegister(t));

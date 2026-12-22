@@ -190,15 +190,18 @@ struct ExceptionHandler::Impl final {
         code.mov(code.ABI_PARAM1, mcl::bit_cast<u64>(&cb));
         code.mov(code.ABI_PARAM2, code.ABI_PARAM3);
         code.CallLambda(
-            [](const std::function<FakeCall(u64)>& cb_, PCONTEXT ctx) {
-                FakeCall fc = cb_(ctx->Rip);
+            [](const std::function<std::optional<FakeCall>(u64)>& cb_, PCONTEXT ctx) -> u32 {
+                const std::optional<FakeCall> fc = cb_(ctx->Rip);
+                if (!fc) {
+                    return static_cast<u32>(ExceptionContinueSearch);
+                }
 
                 ctx->Rsp -= sizeof(u64);
-                *mcl::bit_cast<u64*>(ctx->Rsp) = fc.ret_rip;
-                ctx->Rip = fc.call_rip;
+                *mcl::bit_cast<u64*>(ctx->Rsp) = fc->ret_rip;
+                ctx->Rip = fc->call_rip;
+                return static_cast<u32>(ExceptionContinueExecution);
             });
         code.add(code.rsp, 8);
-        code.mov(code.eax, static_cast<u32>(ExceptionContinueExecution));
         code.ret();
 
         exception_handler_without_cb_offset = static_cast<ULONG>(exception_handler_without_cb - code.getCode<u8*>());
@@ -229,7 +232,7 @@ struct ExceptionHandler::Impl final {
         RtlAddFunctionTable(rfuncs, 1, reinterpret_cast<DWORD64>(code.getCode()));
     }
 
-    void SetCallback(std::function<FakeCall(u64)> new_cb) {
+    void SetCallback(std::function<std::optional<FakeCall>(u64)> new_cb) {
         cb = new_cb;
         except_info->ExceptionHandler = cb ? exception_handler_with_cb_offset : exception_handler_without_cb_offset;
     }
@@ -240,7 +243,7 @@ struct ExceptionHandler::Impl final {
 
 private:
     RUNTIME_FUNCTION* rfuncs;
-    std::function<FakeCall(u64)> cb;
+    std::function<std::optional<FakeCall>(u64)> cb;
     UNW_EXCEPTION_INFO* except_info;
     ULONG exception_handler_without_cb_offset;
     ULONG exception_handler_with_cb_offset;
@@ -257,7 +260,7 @@ bool ExceptionHandler::SupportsFastmem() const noexcept {
     return static_cast<bool>(impl);
 }
 
-void ExceptionHandler::SetFastmemCallback(std::function<FakeCall(u64)> cb) {
+void ExceptionHandler::SetFastmemCallback(std::function<std::optional<FakeCall>(u64)> cb) {
     impl->SetCallback(cb);
 }
 

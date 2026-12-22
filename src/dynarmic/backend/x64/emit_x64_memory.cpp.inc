@@ -26,15 +26,13 @@ std::optional<AxxEmitX64::DoNotFastmemMarker> AxxEmitX64::ShouldFastmem(AxxEmitC
     return marker;
 }
 
-FakeCall AxxEmitX64::FastmemCallback(u64 rip_) {
+std::optional<FakeCall> AxxEmitX64::FastmemCallback(u64 rip_) {
     const auto iter = fastmem_patch_info.find(rip_);
 
+    // A fault at another place in the JITted code isn't a fastmem access, such as one through the
+    // page table to memory the user protected, which the handler before this one may resolve
     if (iter == fastmem_patch_info.end()) {
-        fmt::print("dynarmic: Segfault happened within JITted code at rip = {:016x}\n", rip_);
-        fmt::print("Segfault wasn't at a fastmem patch location!\n");
-        fmt::print("Now dumping code.......\n\n");
-        Common::DumpDisassembledX64((void*)(rip_ & ~u64(0xFFF)), 0x1000);
-        ASSERT_FALSE("iter != fastmem_patch_info.end()");
+        return std::nullopt;
     }
 
     FakeCall result{

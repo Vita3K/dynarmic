@@ -356,9 +356,8 @@ bool TranslatorVisitor::arm_STREX(Cond cond, Reg n, Reg d, Reg t) {
         return UnpredictableInstruction();
     }
 
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     if (!ArmConditionPassed(cond)) {
         return true;
@@ -377,9 +376,8 @@ bool TranslatorVisitor::arm_STREXB(Cond cond, Reg n, Reg d, Reg t) {
         return UnpredictableInstruction();
     }
 
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     if (!ArmConditionPassed(cond)) {
         return true;
@@ -398,8 +396,10 @@ bool TranslatorVisitor::arm_STREXD(Cond cond, Reg n, Reg d, Reg t) {
         return UnpredictableInstruction();
     }
 
-    if (d == n || d == t || d == t + 1) {
-        return UnpredictableInstruction();
+    // A status register that is also the address register is UNPREDICTABLE. A Cortex-A9 stores the
+    // values, then writes the status. One that is a value register is UNDEFINED there.
+    if (d == t || d == t + 1) {
+        return UndefinedInstruction();
     }
 
     if (!ArmConditionPassed(cond)) {
@@ -421,9 +421,8 @@ bool TranslatorVisitor::arm_STREXH(Cond cond, Reg n, Reg d, Reg t) {
         return UnpredictableInstruction();
     }
 
-    if (d == n || d == t) {
-        return UnpredictableInstruction();
-    }
+    // A status register that is also the address or value register is UNPREDICTABLE. A Cortex-A9
+    // stores the values the registers held before the instruction, then writes the status.
 
     if (!ArmConditionPassed(cond)) {
         return true;

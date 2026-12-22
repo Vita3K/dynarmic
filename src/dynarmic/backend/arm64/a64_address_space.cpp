@@ -77,6 +77,9 @@ static void* EmitExclusiveReadCallTrampoline(oaknut::CodeGenerator& code, const 
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr) -> T {
+        if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(T))) {
+            return T{};
+        }
         return conf.global_monitor->ReadAndMark<T>(conf.processor_id, vaddr, [&]() -> T {
             return (conf.callbacks->*callback)(vaddr);
         });
@@ -132,6 +135,9 @@ static void* EmitExclusiveWriteCallTrampoline(oaknut::CodeGenerator& code, const
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr, T value) -> u32 {
+        if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(T))) {
+            return 1;
+        }
         return conf.global_monitor->DoExclusiveOperation<T>(conf.processor_id, vaddr,
                                                             [&](T expected) -> bool {
                                                                 return (conf.callbacks->*callback)(vaddr, value, expected);
@@ -215,6 +221,9 @@ static void* EmitExclusiveRead128CallTrampoline(oaknut::CodeGenerator& code, con
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr) -> Vector {
+        if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(Vector))) {
+            return Vector{};
+        }
         return conf.global_monitor->ReadAndMark<Vector>(conf.processor_id, vaddr, [&]() -> Vector {
             return conf.callbacks->MemoryRead128(vaddr);
         });
@@ -297,6 +306,9 @@ static void* EmitExclusiveWrite128CallTrampoline(oaknut::CodeGenerator& code, co
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr, Vector value) -> u32 {
+        if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(Vector))) {
+            return 1;
+        }
         return conf.global_monitor->DoExclusiveOperation<Vector>(conf.processor_id, vaddr,
                                                                  [&](Vector expected) -> bool {
                                                                      return conf.callbacks->MemoryWriteExclusive128(vaddr, value, expected);

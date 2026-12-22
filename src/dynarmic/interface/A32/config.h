@@ -94,6 +94,12 @@ struct UserCallbacks : public TranslateCallbacks {
     virtual bool MemoryWriteExclusive32(VAddr /*vaddr*/, std::uint32_t /*value*/, std::uint32_t /*expected*/) { return false; }
     virtual bool MemoryWriteExclusive64(VAddr /*vaddr*/, std::uint64_t /*value*/, std::uint64_t /*expected*/) { return false; }
 
+    // Called for an exclusive load or store of size bytes at vaddr before the exclusive monitor sees it.
+    // Returning false skips the access, which reads 0 or fails the store: return false after halting
+    // execution, to raise an alignment fault that the monitor would otherwise hide. By default every
+    // exclusive access goes ahead.
+    virtual bool IsExclusiveAccessAllowed(VAddr /*vaddr*/, std::size_t /*size*/) { return true; }
+
     // If this callback returns true, the JIT will assume MemoryRead* callbacks will always
     // return the same value at any point in time for this vaddr. The JIT may use this information
     // in optimizations.

@@ -237,6 +237,9 @@ void AxxEmitX64::EmitExclusiveReadMemory(AxxEmitContext& ctx, IR::Inst* inst) {
         }
         code.CallLambda(
             [](AxxUserConfig& conf, Axx::VAddr vaddr) -> T {
+                if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(T))) {
+                    return T{};
+                }
                 return conf.global_monitor->ReadAndMark<T>(conf.processor_id, vaddr, [&]() -> T {
                     return (conf.callbacks->*callback)(vaddr);
                 });
@@ -257,6 +260,10 @@ void AxxEmitX64::EmitExclusiveReadMemory(AxxEmitContext& ctx, IR::Inst* inst) {
         }
         code.CallLambda(
             [](AxxUserConfig& conf, Axx::VAddr vaddr, Vector& ret) {
+                if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(Vector))) {
+                    ret = {};
+                    return;
+                }
                 ret = conf.global_monitor->ReadAndMark<Vector>(conf.processor_id, vaddr, [&]() -> Vector {
                     return (conf.callbacks->*callback)(vaddr);
                 });
@@ -297,6 +304,9 @@ void AxxEmitX64::EmitExclusiveWriteMemory(AxxEmitContext& ctx, IR::Inst* inst) {
 
         code.CallLambda(
             [](AxxUserConfig& conf, Axx::VAddr vaddr, T value) -> u32 {
+                if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(T))) {
+                    return 1;
+                }
                 return conf.global_monitor->DoExclusiveOperation<T>(conf.processor_id, vaddr,
                                                                     [&](T expected) -> bool {
                                                                         return (conf.callbacks->*callback)(vaddr, value, expected);
@@ -313,6 +323,9 @@ void AxxEmitX64::EmitExclusiveWriteMemory(AxxEmitContext& ctx, IR::Inst* inst) {
         code.movaps(xword[code.ABI_PARAM3], xmm1);
         code.CallLambda(
             [](AxxUserConfig& conf, Axx::VAddr vaddr, Vector& value) -> u32 {
+                if (!conf.callbacks->IsExclusiveAccessAllowed(vaddr, sizeof(Vector))) {
+                    return 1;
+                }
                 return conf.global_monitor->DoExclusiveOperation<Vector>(conf.processor_id, vaddr,
                                                                          [&](Vector expected) -> bool {
                                                                              return (conf.callbacks->*callback)(vaddr, value, expected);

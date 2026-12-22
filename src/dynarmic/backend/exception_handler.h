@@ -62,7 +62,9 @@ public:
 #endif
 
     bool SupportsFastmem() const noexcept;
-    void SetFastmemCallback(std::function<FakeCall(u64)> cb);
+    // The callback gives where to go on for a fault in the JIT's code at a host pc, or nothing for a
+    // fault the JIT doesn't own, which goes on to the handler that was there before
+    void SetFastmemCallback(std::function<std::optional<FakeCall>(u64)> cb);
 
 private:
     struct Impl;

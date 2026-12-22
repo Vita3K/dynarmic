@@ -314,7 +314,7 @@ void AddressSpace::RelinkForDescriptor(IR::LocationDescriptor target_descriptor,
     }
 }
 
-FakeCall AddressSpace::FastmemCallback(u64 host_pc) {
+std::optional<FakeCall> AddressSpace::FastmemCallback(u64 host_pc) {
     {
         const auto host_ptr = mcl::bit_cast<CodePtr>(host_pc);
 
@@ -345,9 +345,9 @@ FakeCall AddressSpace::FastmemCallback(u64 host_pc) {
     }
 
 fail:
-    fmt::print("dynarmic: Segfault happened within JITted code at host_pc = {:016x}\n", host_pc);
-    fmt::print("Segfault wasn't at a fastmem patch location!\n");
-    ASSERT_FALSE("segfault");
+    // A fault at another place in the JITted code isn't a fastmem access, such as one through the
+    // page table to memory the user protected, which the handler before this one may resolve
+    return std::nullopt;
 }
 
 }  // namespace Dynarmic::Backend::Arm64

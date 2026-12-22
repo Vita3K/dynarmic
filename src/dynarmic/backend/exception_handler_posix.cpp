@@ -46,7 +46,7 @@ namespace {
 
 struct CodeBlockInfo {
     u64 code_begin, code_end;
-    std::function<FakeCall(u64)> cb;
+    std::function<std::optional<FakeCall>(u64)> cb;
 };
 
 class SigHandler {
@@ -178,13 +178,13 @@ void SigHandler::SigAction(int sig, siginfo_t* info, void* raw_context) {
 
         const auto iter = sig_handler->FindCodeBlockInfo(CTX_RIP);
         if (iter != sig_handler->code_block_infos.end()) {
-            FakeCall fc = iter->cb(CTX_RIP);
+            if (const std::optional<FakeCall> fc = iter->cb(CTX_RIP)) {
+                CTX_RSP -= sizeof(u64);
+                *mcl::bit_cast<u64*>(CTX_RSP) = fc->ret_rip;
+                CTX_RIP = fc->call_rip;
 
-            CTX_RSP -= sizeof(u64);
-            *mcl::bit_cast<u64*>(CTX_RSP) = fc.ret_rip;
-            CTX_RIP = fc.call_rip;
-
-            return;
+                return;
+            }
         }
     }
 
@@ -239,11 +239,11 @@ void SigHandler::SigAction(int sig, siginfo_t* info, void* raw_context) {
 
         const auto iter = sig_handler->FindCodeBlockInfo(CTX_PC);
         if (iter != sig_handler->code_block_infos.end()) {
-            FakeCall fc = iter->cb(CTX_PC);
+            if (const std::optional<FakeCall> fc = iter->cb(CTX_PC)) {
+                CTX_PC = fc->call_pc;
 
-            CTX_PC = fc.call_pc;
-
-            return;
+                return;
+            }
         }
     }
 
@@ -283,7 +283,7 @@ struct ExceptionHandler::Impl final {
         RegisterHandler();
     }
 
-    void SetCallback(std::function<FakeCall(u64)> cb) {
+    void SetCallback(std::function<std::optional<FakeCall>(u64)> cb) {
         CodeBlockInfo cbi;
         cbi.code_begin = code_begin;
         cbi.code_end = code_end;
@@ -328,7 +328,7 @@ bool ExceptionHandler::SupportsFastmem() const noexcept {
     return static_cast<bool>(impl) && sig_handler->SupportsFastmem();
 }
 
-void ExceptionHandler::SetFastmemCallback(std::function<FakeCall(u64)> cb) {
+void ExceptionHandler::SetFastmemCallback(std::function<std::optional<FakeCall>(u64)> cb) {
     impl->SetCallback(cb);
 }
 
